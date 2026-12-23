@@ -30,15 +30,15 @@ Queen Mary University of London
 
 ## Overview
 
-VGGT and similar feed-forward models reconstruct a video in a single pass, but their cross-frame self-attention grows quadratically with the number of frames, and their accuracy drops on long videos. In Eco3R, every frame attends to the same 31 frames, spread evenly over the video. We call these frames the Pinned Key Set. A pin pass caches their tokens in a Scene Cache, and the remaining frames read this cache in independent batches. The result equals joint inference with these keys up to floating-point rounding, while the cost per frame and the peak memory stay constant as the video grows. The Online Stream applies the same idea while a video is still being recorded.
+VGGT and similar feed-forward models reconstruct a video in a single forward pass, but their cross-frame attention scales quadratically with the number of frames, while their reconstruction accuracy degrades on long videos. In Eco3R, every frame attends to the same 31 frames, sampled uniformly from the video. We call these frames the Pinned Key Set. A pin pass stores their tokens in a Scene Cache, which the remaining frames access in independent batches. This procedure reproduces joint inference with the pinned keys up to floating-point rounding, while keeping the cost per frame and the peak memory constant as the video grows. The Online Stream updates the pinned frames during recording.
 
-Global blocks 10 to 15 of VGGT align the frames. The Alignment Score reads their attention to flag likely failures without training or ground truth. Alignment Refocusing fine-tunes only these six blocks (76M parameters, 3.6 GPU hours) and reduces the failures. Eco3R runs on VGGT, π³, VGGT-Ω, and Depth Anything 3 (DA3), and each version carries the name of its backbone.
+Global blocks 10–15 of VGGT align the frames. The Alignment Score uses their attention patterns to detect alignment failures without training or ground truth. Alignment Refocusing mitigates these failures by fine-tuning only these six blocks (76M parameters, 3.6 GPU hours). Eco3R is compatible with VGGT, π³, VGGT-Ω, and Depth Anything 3 (DA3), and each version is named after its backbone, as in Eco3R (π³).
 
 <p align="center"><img src="assets/pipeline.png" width="100%" alt="Overview of Eco3R"></p>
 
 ## Results
 
-On 1,000-frame ScanNet videos, Eco3R (π³) keeps the success rate of π³ and runs 13.8 times as fast, where success means an absolute trajectory error (ATE) below 0.2 m. On 500 frames, Eco3R (VGGT) with Alignment Refocusing raises the success rate of VGGT from 70% to 82% and runs 8.5 times as fast. Eco3R reconstructs 4,000 frames on one GPU, and Eco3R (π³) streams 1,000 frames at 18.6 frames per second.
+In offline inference on 500- and 1,000-frame ScanNet videos, Eco3R achieves 6.9–16.6× speedups over the full VGGT and π³ models while maintaining or improving their success rates. A reconstruction is successful when its absolute trajectory error (ATE) is below 0.2 m. At 1,000 frames, Eco3R (π³) preserves π³'s success rate while running 13.8× faster. At 500 frames, Eco3R (VGGT) with Alignment Refocusing improves VGGT's success rate from 70% to 82% while running 8.5× faster. Eco3R reconstructs up to 4,000 frames on a single A100 GPU, and Eco3R (π³) streams 1,000 frames at 18.6 frames per second.
 
 <div align="center">
 <table>
@@ -61,11 +61,11 @@ These rows come from Table 1 of the paper, which also covers 16 other methods. E
 
 <p align="center"><img src="assets/compare_scene0477.gif" width="100%" alt="Reconstructions of a long ScanNet video"></p>
 
-<i>A 4,401-frame ScanNet video seen from above, with the ceiling removed. InfiniteVGGT misplaces the walls, while Eco3R (π³) keeps every wall in place at 1,000 and 4,000 frames.</i>
+<i>A 4,401-frame ScanNet video seen from above, with the ceiling removed. InfiniteVGGT incorrectly positions the walls, while Eco3R (π³) positions every wall correctly at both 1,000 and 4,000 frames.</i>
 
 <p align="center"><img src="assets/tradeoff.png" width="100%" alt="Accuracy and cost on ScanNet"></p>
 
-<i>Success rate against speed at 1,000 frames, and time per frame and peak memory against video length.</i>
+<i>(a) Success rate vs. speed at 1,000 frames. The dotted line denotes the Pareto front of competing methods. GTH is Good Token Hunting. (b) Median time per frame and (c) peak inference memory vs. video length.</i>
 
 ## Installation
 
@@ -149,7 +149,7 @@ if rec["alignment_score"] < eco3r.THRESHOLD_PINNED_KEYS:
     print("the reconstruction has likely failed")
 ```
 
-The score is the 90th percentile of the divergence between each query's attention and the uniform distribution, over 2,048 random queries and all heads of global block 13 in the pin pass. It needs no training or ground truth, and it is ready before the first attach batch. Low values flag likely failures. For 500-frame ScanNet videos we use 9.09 with the Pinned Key Set and 7.83 with full attention, and the best threshold shifts on longer videos. The score works for the VGGT backbones and does not detect the failures of π³.
+The score is the 90th percentile of the divergence between each query's attention and the uniform distribution, over 2,048 random queries and all heads of global block 13 in the pin pass. It needs no training or ground truth, and it is ready before the first attach batch. Low values indicate likely alignment failures. For 500-frame ScanNet videos, we use 9.09 with the Pinned Key Set and 7.83 with full attention, and the best threshold shifts on longer videos. The score works for the VGGT backbones and does not detect the failures of π³.
 
 ## Evaluation
 
@@ -185,7 +185,7 @@ The 195 training scans are the first scans of ScanNet rooms that are not among t
 
 ## Model weights
 
-The Alignment Refocusing weights (`alignment_refocusing_vggt1b.safetensors`, 302 MB) replace global blocks 10 to 15 of VGGT-1B and hold 75.6M parameters. They are on [Hugging Face](https://huggingface.co/Tequila7437/Eco3R), and `eco3r.load_backbone("vggt")` downloads them together with VGGT-1B. The other backbones use the weights released by their authors.
+The Alignment Refocusing weights (`alignment_refocusing_vggt1b.safetensors`, 302 MB) replace global blocks 10–15 of VGGT-1B and hold 75.6M parameters. They are on [Hugging Face](https://huggingface.co/Tequila7437/Eco3R), and `eco3r.load_backbone("vggt")` downloads them together with VGGT-1B. The other backbones use the weights released by their authors.
 
 ## Citation
 
