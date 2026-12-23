@@ -185,7 +185,7 @@ The 195 training scans are the first scans of ScanNet rooms that are not among t
 
 ## Model weights
 
-The Alignment Refocusing weights (`alignment_refocusing_vggt1b.safetensors`, 302 MB) replace global blocks 10–15 of VGGT-1B and hold 75.6M parameters. They are on [Hugging Face](https://huggingface.co/Tequila7437/Eco3R), and `eco3r.load_backbone("vggt")` downloads them together with VGGT-1B. The other backbones use the weights released by their authors.
+The Alignment Refocusing weights (`alignment_refocusing_vggt1b.safetensors`, 302 MB) replace global blocks 10–15 of VGGT-1B and hold 75.6M parameters. They are on [Hugging Face](https://huggingface.co/Tequila7437/Eco3R) together with a `config.json` that lists these blocks and the number of tensors. `eco3r.load_backbone("vggt")` downloads both files together with VGGT-1B and checks the weights against `config.json`. The other backbones use the weights released by their authors.
 
 ## Citation
 

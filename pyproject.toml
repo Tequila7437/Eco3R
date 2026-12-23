@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eco3r"
-version = "1.0.0"
+version = "1.0.1"
 description = "Pinned-key inference for efficient and streamable feed-forward 3D reconstruction from long videos"
 readme = "README.md"
 requires-python = ">=3.10"

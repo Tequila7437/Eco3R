@@ -1,5 +1,6 @@
 """Loading the backbones and the Alignment Refocusing weights."""
 import inspect
+import json
 import os
 import sys
 
@@ -31,11 +32,32 @@ def _download(repo_id, filename):
     return hf_hub_download(repo_id=repo_id, filename=filename, revision=REVISIONS.get(repo_id))
 
 
+def _refocusing_config():
+    """config.json next to the Alignment Refocusing weights, or None if the repository has none."""
+    from huggingface_hub.utils import EntryNotFoundError
+    try:
+        path = _download(REFOCUSING_REPO, "config.json")
+    except EntryNotFoundError:
+        return None
+    with open(path) as f:
+        return json.load(f)
+
+
 def load_refocusing(model, path=None):
-    """Load Alignment Refocusing (fine-tuned global blocks 10 to 15) into a VGGT model."""
+    """Load Alignment Refocusing (fine-tuned global blocks 10-15) into a VGGT model.
+
+    Without a path, the weights come from Hugging Face and are checked against the config.json there.
+    """
     from safetensors.torch import load_file
-    path = path or _download(REFOCUSING_REPO, REFOCUSING_FILE)
+    config = None
+    if not path:
+        config = _refocusing_config()
+        path = _download(REFOCUSING_REPO, REFOCUSING_FILE)
     sd = load_file(path) if path.endswith(".safetensors") else torch.load(path, map_location="cpu")
+    if config is not None:
+        blocks = sorted({int(k.split(".")[2]) for k in sd if k.startswith("aggregator.global_blocks.")})
+        if len(sd) != config["num_tensors"] or blocks != config["global_blocks"]:
+            raise RuntimeError(f"{path} does not match the config.json of {REFOCUSING_REPO}")
     dtype = next(model.parameters()).dtype
     missing, unexpected = model.load_state_dict({k: v.to(dtype) for k, v in sd.items()}, strict=False)
     if unexpected:
